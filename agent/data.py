@@ -7,7 +7,7 @@ users_data = {
         },
         "pen": {
             "price": 7,
-            "date": "2026-10-3"
+            "date": "2026-11-3"
         }
     },
     "user124": {
@@ -29,7 +29,7 @@ users_data = {
     "user126": {
         "backpack": {
             "price": 45,
-            "date": "2026-10-2"
+            "date": "2026-11-2"
         },
         "water_bottle": {
             "price": 18,
@@ -37,7 +37,7 @@ users_data = {
         },
         "lunch_box": {
             "price": 14,
-            "date": "2026-10-10"
+            "date": "2026-11-10"
         }
     },
     "user127": {

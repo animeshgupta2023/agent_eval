@@ -8,9 +8,12 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "deepeval[inspect]>=4.3.6",
     "dotenv>=0.9.9",
     "langchain>=1.5.2",
     "langchain-google-genai>=4.5.3",
+    "litellm>=1.111.0",
+    "portalocker[win32]>=4.4.2",
 ]
 
 [project.scripts]

@@ -46,7 +46,9 @@ def issue_refund_ticket(user:str, refund_amount: int)-> str:
 
 @tool
 def Check_current_date(user: str)-> str:
-    """this tool will return today's date""" 
+    """Return today's date in YYYY-MM-DD format
+    This tool takes no arguments
+    only use if a user exist and an item is present for refund"""
     logging.info("using the date tool")
     return date.today().isoformat()
 
