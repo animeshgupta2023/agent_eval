@@ -1,131 +1,116 @@
-# Agent Eval
+# Refund Support Agent
 
-A LangChain-based customer-support agent that handles refund requests, plus a
-DeepEval suite for checking the agent's behavior.
+A Python demo of a tool-using customer-support agent and an evaluation suite.
+The agent handles refund requests against synthetic purchase records, while
+DeepEval metrics assess its task completion, planning, tool use, and responses.
 
-The agent uses in-memory sample purchase data. Refund tickets are simulated;
-the project does not connect to a payment provider or issue real refunds.
+> **Demo data:** The agent uses synthetic purchase records and simulates ticket
+> issuance; it does not initiate real refunds.
 
-## Requirements
+## What it demonstrates
 
-- Python 3.14 or newer
-- [uv](https://docs.astral.sh/uv/)
-- A Google Gemini API key
+- A Gemini-backed LangChain agent that calls tools to look up purchase
+  history, check the current date, calculate a requested refund amount, and
+  simulate issuing a ticket.
+- Structured agent responses and conversation state.
+- Seven synthetic evaluation cases covering refund eligibility, requested
+  items, invalid customers, and information-only requests.
+- A DeepEval suite with seven metrics:
+  task completion, plan quality, plan adherence, step efficiency, argument
+  correctness, tool correctness, and answer correctness.
+- Per-run evaluation reports with per-case results and model/configuration
+  metadata.
+
+## Technology
+
+- Python 3.14+
+- LangChain and LangGraph
+- Google Gemini
+- DeepEval
+- [uv](https://docs.astral.sh/uv/) for dependency management
+
+## Project structure
+
+```text
+agent/
+  agent.py       Agent setup and interactive conversation
+  prompts.py     Refund-support instructions
+  tools.py       Purchase lookup and simulated refund tools
+  data.py        Synthetic purchase records
+  objects.py     Structured response models
+evaluations/
+  dataset.py     Golden evaluation cases
+  model.py       DeepEval evaluator model
+  eval_all.py    Combined evaluation entry point
+  reporting.py   JSON reports and CSV summary
+  *.py           Individual metric entry points
+```
 
 ## Setup
 
-Install the project and its locked dependencies:
+Install the locked dependencies from the repository root:
 
 ```powershell
 uv sync
 ```
 
-Create a `.env` file in the repository root and add your Gemini API key:
+Create a `.env` file in the repository root:
 
 ```dotenv
 GEMINI_API_KEY=your_api_key
 ```
 
-The agent model is configured in `agent/models.py`; the evaluator model is
-configured separately in `evaluations/model.py`. The LangChain provider string
-used by the agent is not automatically a DeepEval model configuration. If
-DeepEval treats the evaluator as OpenAI or asks for `OPENAI_API_KEY`, configure
-it explicitly with DeepEval's Gemini model instead:
-
-```python
-import os
-
-from deepeval.models import GeminiModel
-from dotenv import load_dotenv
-
-load_dotenv()
-eval_model = GeminiModel(
-    model="gemini-3.5-flash-lite",
-    api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"),
-)
-```
-
-Keep `.env` private; it is ignored by Git.
+The agent and evaluator models are configured separately in
+`agent/models.py` and `evaluations/model.py`. Keep `.env` private; it is
+excluded from Git.
 
 ## Run the agent
 
-From the repository root, start the interactive refund conversation:
+From the repository root:
 
 ```powershell
 uv run python -c "import sys; sys.path.insert(0, 'agent'); from agent import run_conversation; run_conversation()"
 ```
 
-The agent asks for details as needed, looks up the customer's purchases,
-checks the refund window, calculates eligible amounts, and simulates issuing a
-refund ticket.
-
 ## Run evaluations
 
-The test cases are defined in `evaluations/dataset.py`. Each case includes a
-user request, expected response, and expected tool calls.
-
-Run the combined suite:
+Run all seven metrics:
 
 ```powershell
 uv run python .\evaluations\eval_all.py
 ```
 
-The combined suite applies four trace metrics (task completion, step
-efficiency, plan quality, and plan adherence), then three single-turn metrics
-(argument correctness, tool correctness, and answer correctness). Individual
-metric scripts are also available:
+Or run a single metric:
 
-| Script | Metric |
+| Script | Evaluation |
 | --- | --- |
 | `evaluations\task_completion.py` | Task completion |
-| `evaluations\step_efficiency.py` | Step efficiency |
 | `evaluations\plan_quality.py` | Plan quality |
 | `evaluations\plan_adherence.py` | Plan adherence |
+| `evaluations\step_efficiency.py` | Step efficiency |
 | `evaluations\argument_correctness.py` | Tool argument correctness |
 | `evaluations\tool_correctness.py` | Tool selection correctness |
 | `evaluations\answer_correctness.py` | Answer correctness |
 
-For example, run one metric with:
+For example:
 
 ```powershell
-uv run python .\evaluations\task_completion.py
+uv run python .\evaluations\plan_adherence.py
 ```
 
-Completed runs write a detailed JSON report under
-`evaluations\results\<evaluation-name>\` and append per-metric aggregate rows
-to `evaluations\results\summary.csv`. The JSON includes each case's score,
-threshold, pass/fail result, reason, model names, DeepEval/Python versions,
-and SHA-256 hashes of the evaluation and agent source files. API keys and raw
-conversation inputs/outputs are omitted; metric reason text is retained and may
-refer to a case. The results directory is git-ignored; keep a copy of the
-reports with your resume materials if you need to preserve them outside this
-checkout.
+Evaluation runs make Gemini requests for both agent responses and metric
+judgments; evaluation usage depends on the selected model and dataset size.
 
-The `argument_correctness.py`, `plan_adherence.py`, `plan_quality.py`,
-`step_efficiency.py`, `task_completion.py`, and `tool_correctness.py` scripts
-run evaluations synchronously and record metric errors instead of aborting the
-whole run, so a temporary Gemini failure does not discard successful case
-results. Check the report's `error_cases` before quoting its pass rate.
+## Evaluation reports
 
-Use the summary CSV to compare completed runs. For a resume, report only
-completed results and state the evaluated dataset size, the metric(s), and the
-agent/evaluator model names; retain the corresponding JSON report as evidence.
+Completed runs write a detailed JSON report to
+`evaluations\results\<evaluation-name>\` and append aggregate metric rows to
+`evaluations\results\summary.csv`. Reports include scores, thresholds,
+per-case outcomes, metric reasons, model names, Python and DeepEval versions,
+and SHA-256 hashes of project source files. API keys and raw conversation
+inputs/outputs are not stored; metric reasons may still refer to case content.
 
-## Gemini free-tier limits
-
-The evaluation scripts make Gemini calls both for the agent and for the
-evaluation metrics. Running synchronously prevents concurrent evaluation, but
-does not reduce the total number of requests or input tokens. The combined
-suite evaluates seven metrics across the dataset, so it can take a long time
-and hit free-tier rate limits. Start with an individual metric or a smaller
-dataset when developing. `eval_all.py` currently disables DeepEval's cache,
-so rerunning it makes fresh evaluation calls.
-
-## Latest evaluation run
-
-The run observed on 2026-11-28 was interrupted before completion, so it
-produced no final metric scores. At 14% progress, Gemini returned
-`429 RESOURCE_EXHAUSTED` errors for the free-tier limits of 15 requests per
-minute and 250,000 input tokens per minute. There were also intermittent
-`503 UNAVAILABLE` responses. Some requests succeeded after retries, but the
-run ended with `KeyboardInterrupt` while waiting for a response.
+Some individual scripts record metric request failures in the report and
+continue with other cases. Review `error_cases` before interpreting or sharing
+a pass rate. The results directory is ignored by Git; copy reports to a
+separate location if you want to retain them with portfolio materials.
