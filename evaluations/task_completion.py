@@ -11,11 +11,12 @@ sys.path.insert(
 from agent import agent
 from dataset import dataset
 from model import eval_model
+from reporting import consume_evaluation_iterator, get_agent_model, save_evaluation_report
 
 from deepeval.metrics import TaskCompletionMetric
 from deepeval.integrations.langchain import CallbackHandler
 from langchain_core.runnables import RunnableConfig
-from deepeval.evaluate.configs import AsyncConfig
+from deepeval.evaluate.configs import AsyncConfig, ErrorConfig
 
 SUCCESSFUL_TASK_DESCRIPTION = """
 To be successful the agent must do the following.
@@ -36,16 +37,32 @@ would be successful as long as no refunds tickets were issued
 """
 
 async_config = AsyncConfig(
-    run_async=True,
+    run_async=False,
     max_concurrent=1,      # Only one test case at a time
-    throttle_value=5,      # Wait 5 seconds between dispatching each case
 )
 
 metrics = [TaskCompletionMetric(threshold=0.8, model=eval_model, task=SUCCESSFUL_TASK_DESCRIPTION, include_reason=True, async_mode=False)]
 
-for golden in dataset.evals_iterator(metrics=metrics, async_config=async_config):
+def run_agent_for_golden(golden):
     response = agent.invoke(
         {"messages": [{"role": "user", "content": golden.input}]},
         config = {"configurable": {"thread_id": str(uuid4())}, "callbacks": [CallbackHandler()]}
     )
     time.sleep(10)
+
+
+result = consume_evaluation_iterator(
+    dataset.evals_iterator(
+        metrics=metrics,
+        async_config=async_config,
+        error_config=ErrorConfig(ignore_errors=True),
+    ),
+    run_agent_for_golden,
+)
+save_evaluation_report(
+    evaluation_name="task_completion",
+    results={"task_completion": result},
+    dataset_size=len(dataset.goldens),
+    agent_model=get_agent_model(),
+    evaluator_model=eval_model,
+)

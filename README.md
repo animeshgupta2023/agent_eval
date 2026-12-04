@@ -40,7 +40,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 eval_model = GeminiModel(
-    model="gemma-4-31b-it",
+    model="gemini-3.5-flash-lite",
     api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"),
 )
 ```
@@ -90,6 +90,26 @@ For example, run one metric with:
 ```powershell
 uv run python .\evaluations\task_completion.py
 ```
+
+Completed runs write a detailed JSON report under
+`evaluations\results\<evaluation-name>\` and append per-metric aggregate rows
+to `evaluations\results\summary.csv`. The JSON includes each case's score,
+threshold, pass/fail result, reason, model names, DeepEval/Python versions,
+and SHA-256 hashes of the evaluation and agent source files. API keys and raw
+conversation inputs/outputs are omitted; metric reason text is retained and may
+refer to a case. The results directory is git-ignored; keep a copy of the
+reports with your resume materials if you need to preserve them outside this
+checkout.
+
+The `argument_correctness.py`, `plan_adherence.py`, `plan_quality.py`,
+`step_efficiency.py`, `task_completion.py`, and `tool_correctness.py` scripts
+run evaluations synchronously and record metric errors instead of aborting the
+whole run, so a temporary Gemini failure does not discard successful case
+results. Check the report's `error_cases` before quoting its pass rate.
+
+Use the summary CSV to compare completed runs. For a resume, report only
+completed results and state the evaluated dataset size, the metric(s), and the
+agent/evaluator model names; retain the corresponding JSON report as evidence.
 
 ## Gemini free-tier limits
 

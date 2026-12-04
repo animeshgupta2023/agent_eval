@@ -11,10 +11,11 @@ sys.path.insert(
 from agent import agent
 from dataset import dataset
 from model import eval_model
+from reporting import get_agent_model, save_evaluation_report
 
 from deepeval.metrics import ToolCorrectnessMetric
 from deepeval.integrations.langchain import CallbackHandler
-from deepeval.evaluate.configs import AsyncConfig
+from deepeval.evaluate.configs import AsyncConfig, ErrorConfig
 from deepeval.test_case import LLMTestCase, ToolCall
 from deepeval import evaluate
 from dotenv import load_dotenv
@@ -24,9 +25,8 @@ load_dotenv()
 
 
 async_config = AsyncConfig(
-    run_async=True,
+    run_async=False,
     max_concurrent=1,      # Only one test case at a time
-    throttle_value=5,      # Wait 5 seconds between dispatching each case
 )
 # .evals_iterator(metrics=metrics, async_config=async_config)
 for golden in dataset.goldens:
@@ -57,4 +57,16 @@ for golden in dataset.goldens:
 
 metrics = [ToolCorrectnessMetric(threshold=0.8, model=eval_model, include_reason=True, async_mode=False)]
 
-evaluate(test_cases=dataset.test_cases, metrics=metrics)
+result = evaluate(
+    test_cases=dataset.test_cases,
+    metrics=metrics,
+    async_config=async_config,
+    error_config=ErrorConfig(ignore_errors=True),
+)
+save_evaluation_report(
+    evaluation_name="tool_correctness",
+    results={"tool_correctness": result},
+    dataset_size=len(dataset.goldens),
+    agent_model=get_agent_model(),
+    evaluator_model=eval_model,
+)

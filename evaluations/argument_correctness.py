@@ -11,10 +11,11 @@ sys.path.insert(
 from agent import agent
 from dataset import dataset
 from model import eval_model
+from reporting import get_agent_model, save_evaluation_report
 
 from deepeval.metrics import ArgumentCorrectnessMetric
 from deepeval.integrations.langchain import CallbackHandler
-from deepeval.evaluate.configs import AsyncConfig
+from deepeval.evaluate.configs import AsyncConfig, ErrorConfig
 from deepeval.test_case import LLMTestCase, ToolCall
 from deepeval import evaluate
 from dotenv import load_dotenv
@@ -24,9 +25,8 @@ load_dotenv()
 
 
 async_config = AsyncConfig(
-    run_async=True,
-    max_concurrent=1,      # Only one test case at a time
-    throttle_value=5,      # Wait 5 seconds between dispatching each case
+    run_async=False,
+    max_concurrent=1,
 )
 # .evals_iterator(metrics=metrics, async_config=async_config)
 for golden in dataset.goldens:
@@ -56,4 +56,16 @@ for golden in dataset.goldens:
 
 metrics = [ArgumentCorrectnessMetric(threshold=0.9, model=eval_model, include_reason=True, async_mode=False)]
 
-evaluate(test_cases=dataset.test_cases, metrics=metrics, async_config=async_config)
+result = evaluate(
+    test_cases=dataset.test_cases,
+    metrics=metrics,
+    async_config=async_config,
+    error_config=ErrorConfig(ignore_errors=True),
+)
+save_evaluation_report(
+    evaluation_name="argument_correctness",
+    results={"argument_correctness": result},
+    dataset_size=len(dataset.goldens),
+    agent_model=get_agent_model(),
+    evaluator_model=eval_model,
+)

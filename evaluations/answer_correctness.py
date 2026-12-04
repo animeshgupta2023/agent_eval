@@ -11,6 +11,7 @@ sys.path.insert(
 from agent import agent
 from dataset import dataset
 from model import eval_model
+from reporting import get_agent_model, save_evaluation_report
 
 from deepeval.metrics import GEval
 from deepeval.integrations.langchain import CallbackHandler
@@ -61,4 +62,11 @@ metrics = [GEval(
     verbose_mode=True
 )]
 
-evaluate(test_cases=dataset.test_cases, metrics=metrics, async_config=async_config)
+result = evaluate(test_cases=dataset.test_cases, metrics=metrics, async_config=async_config)
+save_evaluation_report(
+    evaluation_name="answer_correctness",
+    results={"answer_correctness": result},
+    dataset_size=len(dataset.goldens),
+    agent_model=get_agent_model(),
+    evaluator_model=eval_model,
+)
